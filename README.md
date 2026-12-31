@@ -14,14 +14,9 @@ Pestaña **Actions** → **iPhone** → **Run workflow**:
 1. En https://developer.apple.com/account/resources/identifiers/list registra el identificador `com.willksoft.reelend` (App IDs → App).
 2. En https://appstoreconnect.apple.com/apps crea la app: iOS, nombre, idioma y ese identificador.
 3. En App Store Connect → Usuarios y acceso → Integraciones → API de App Store Connect, crea una clave de equipo con acceso **Admin** (lo pide la firma en la nube) y descarga el `.p8`: solo se puede una vez.
-4. En este repositorio, Settings → Secrets and variables → Actions, crea:
+4. En este repositorio, Settings → Secrets and variables → Actions, crea el secreto `ASC_KEY_P8` con todo el contenido del archivo `.p8`.
 
-| Secreto | Valor |
-| --- | --- |
-| `ASC_KEY_ID` | Identificador de la clave |
-| `ASC_ISSUER_ID` | Issuer ID, encima de la lista de claves |
-| `ASC_KEY_P8` | Todo el contenido del archivo `.p8` |
-| `APPLE_TEAM_ID` | Team ID, en https://developer.apple.com/account |
+   El ID de la clave, el Issuer ID y el Team ID no son secretos y están en `.github/workflows/iphone.yml`: si cambias de clave, cambia también `ASC_KEY_ID` allí.
 
 5. En TestFlight crea un grupo interno y añádete. Las pruebas internas no pasan por la revisión de Apple.
 
