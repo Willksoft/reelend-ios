@@ -44,11 +44,13 @@ final class PanelViewController: UIViewController {
         config.userContentController.addUserScript(WKUserScript(
             source: "Object.defineProperty(navigator, 'standalone', { get: () => true });",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.add(self, name: "vibrar")
         web = WKWebView(frame: view.bounds, configuration: config)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.isOpaque = false
         web.backgroundColor = fondo
         web.scrollView.backgroundColor = fondo
+        web.scrollView.bounces = false // el panel tiene su propio «desliza para actualizar»
         web.allowsBackForwardNavigationGestures = true
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -101,6 +103,18 @@ final class PanelViewController: UIViewController {
             }
             alerta.addAction(UIAlertAction(title: "Aceptar", style: .default) { _ in respuesta.resume(returning: true) })
             present(alerta, animated: true)
+        }
+    }
+}
+
+/// Vibración que pide el panel (server/gateway/static/tirar.js): "tope" al llegar al punto y "listo" al terminar.
+extension PanelViewController: WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame else { return }
+        if message.body as? String == "listo" {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        } else {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
     }
 }
