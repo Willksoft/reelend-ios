@@ -57,8 +57,16 @@ jobs:
           key="$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
           trap 'rm -f "$key"' EXIT
           mkdir -p "$(dirname "$key")"
-          (umask 077; printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$key")
-          openssl pkey -in "$key" -noout 2>/dev/null || { echo "::error::ASC_KEY_P8 está incompleto: pega el archivo .p8 entero"; exit 1; }
+          # Rehace el .p8 aunque al pegarlo se pierdan los saltos de línea o las líneas BEGIN/END.
+          (umask 077; python3 - "$key" <<'PY'
+          import os, re, sys, textwrap
+          t = os.environ["ASC_KEY_P8"]
+          b = re.sub(r"[-–—]+ ?(BEGIN|END) PRIVATE KEY ?[-–—]+|\\n|\s", "", t)
+          print(f"Clave pegada: {len(b)} caracteres (normal: 200), BEGIN: {'BEGIN' in t}, END: {'END PRIVATE' in t}, otros símbolos: {bool(re.search('[^A-Za-z0-9+/=]', b))}")
+          open(sys.argv[1], "w").write("-----BEGIN PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(b, 64)) + "\n-----END PRIVATE KEY-----\n")
+          PY
+          )
+          openssl pkey -in "$key" -noout || { echo "::error::ASC_KEY_P8 no es una clave .p8 válida: pega el archivo entero"; exit 1; }
 
           # Se archiva sin firma y se firma al exportar: así no hace falta registrar ningún iPhone.
           xcodebuild archive -quiet -project Reelend.xcodeproj -scheme Reelend -archivePath build/Reelend.xcarchive \
