@@ -47,18 +47,18 @@ jobs:
       - name: Firmar y enviar a TestFlight
         if: ${{ inputs.testflight }}
         env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          # Identificadores, no secretos: sin la clave privada no dan acceso a nada.
+          ASC_KEY_ID: Y783L48G35
+          ASC_ISSUER_ID: 656ca03c-3e5b-4c20-ace0-8a5022017d19
+          APPLE_TEAM_ID: L2S22DUMJP
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
-            [ -n "${!v}" ] || { echo "::error::Falta el secreto $v (ver README)"; exit 1; }
-          done
+          [ -n "$ASC_KEY_P8" ] || { echo "::error::Falta el secreto ASC_KEY_P8 (ver README)"; exit 1; }
           key="$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
           trap 'rm -f "$key"' EXIT
           mkdir -p "$(dirname "$key")"
-          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$key")
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$key")
+          openssl pkey -in "$key" -noout 2>/dev/null || { echo "::error::ASC_KEY_P8 está incompleto: pega el archivo .p8 entero"; exit 1; }
 
           # Se archiva sin firma y se firma al exportar: así no hace falta registrar ningún iPhone.
           xcodebuild archive -quiet -project Reelend.xcodeproj -scheme Reelend -archivePath build/Reelend.xcarchive \
