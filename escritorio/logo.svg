@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="38 38 116 116" role="img" aria-label="Reelend">
+  <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="38" y1="38" x2="154" y2="154"><stop stop-color="#ff7a59"/><stop offset="1" stop-color="#ff2f6d"/></linearGradient>
+  <path d="M96 48A48 48 0 1 0 144 96" fill="none" stroke="url(#g)" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="134" cy="58" r="13" fill="url(#g)"/>
+</svg>
