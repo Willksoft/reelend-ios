@@ -1,0 +1,79 @@
+name: iPhone
+on:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: Enviar a TestFlight (sin marcar, solo compila y saca una captura)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Preparar el proyecto
+        run: |
+          xcodebuild -version
+          python3 icono.py App/Assets.xcassets/AppIcon.appiconset/icono.png
+          brew install --quiet xcodegen
+          xcodegen generate
+
+      - name: Compilar para el simulador
+        if: ${{ !inputs.testflight }}
+        run: |
+          xcodebuild build -quiet -project Reelend.xcodeproj -scheme Reelend -derivedDataPath build/dd \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+
+      - name: Abrir en un iPhone simulado y capturar
+        if: ${{ !inputs.testflight }}
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')))")
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/dd/Build/Products/Debug-iphonesimulator/Reelend.app
+          xcrun simctl launch "$id" com.willksoft.reelend
+          sleep 25
+          xcrun simctl io "$id" screenshot captura.png
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.testflight }}
+        with: { name: captura, path: captura.png, retention-days: 14 }
+
+      - name: Firmar y enviar a TestFlight
+        if: ${{ inputs.testflight }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || { echo "::error::Falta el secreto $v (ver README)"; exit 1; }
+          done
+          key="$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$key"' EXIT
+          mkdir -p "$(dirname "$key")"
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$key")
+
+          # Se archiva sin firma y se firma al exportar: así no hace falta registrar ningún iPhone.
+          xcodebuild archive -quiet -project Reelend.xcodeproj -scheme Reelend -archivePath build/Reelend.xcarchive \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+          plutil -create xml1 build/export.plist
+          plutil -insert method -string app-store-connect build/export.plist
+          plutil -insert signingStyle -string automatic build/export.plist
+          plutil -insert teamID -string "$APPLE_TEAM_ID" build/export.plist
+          plutil -insert manageAppVersionAndBuildNumber -bool NO build/export.plist
+          xcodebuild -exportArchive -archivePath build/Reelend.xcarchive -exportPath build/ipa \
+            -exportOptionsPlist build/export.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          xcrun altool --upload-app -t ios -f build/ipa/Reelend.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee build/subida.log
+          ! grep -qE 'UPLOAD FAILED|Failed to upload|ERROR ITMS' build/subida.log
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.testflight }}
+        with: { name: ipa, path: build/ipa/Reelend.ipa, retention-days: 14 }
