@@ -1,0 +1,48 @@
+name: Windows
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run: { shell: pwsh, working-directory: escritorio }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+
+      - name: Compilar el instalador
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          npm run windows
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Instalar, abrir y capturar
+        run: |
+          $exe = (Get-ChildItem salida/Reelend-*-win.exe).FullName
+          $p = Start-Process $exe /S -PassThru -Wait
+          if ($p.ExitCode) { throw "El instalador salió con $($p.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\reelend-escritorio\Reelend.exe"
+          if (!(Test-Path $app)) { throw "No quedó instalada" }
+          Start-Process $app
+          Start-Sleep 25
+          $v = Get-Process Reelend | Where-Object MainWindowHandle -ne 0
+          if (!$v) { throw "La app no abrió su ventana" }
+          "Ventana: $($v.MainWindowTitle)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object Drawing.Bitmap $r.Width, $r.Height
+          [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$pwd\captura-windows.png")
+          Get-FileHash $exe | Format-List
+
+      - uses: actions/upload-artifact@v7
+        with: { path: escritorio/captura-windows.png, archive: false, retention-days: 14 }
+      - uses: actions/upload-artifact@v7
+        with: { path: escritorio/salida/Reelend-*-win.exe, archive: false, retention-days: 14 }
