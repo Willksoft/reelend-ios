@@ -40,9 +40,9 @@ jobs:
           sleep 25
           xcrun simctl io "$id" screenshot captura.png
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !inputs.testflight }}
-        with: { name: captura, path: captura.png, retention-days: 14 }
+        with: { path: captura.png, archive: false, retention-days: 14 }
 
       - name: Firmar y enviar a TestFlight
         if: ${{ inputs.testflight }}
@@ -74,6 +74,6 @@ jobs:
           xcrun altool --upload-app -t ios -f build/ipa/Reelend.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee build/subida.log
           ! grep -qE 'UPLOAD FAILED|Failed to upload|ERROR ITMS' build/subida.log
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ inputs.testflight }}
-        with: { name: ipa, path: build/ipa/Reelend.ipa, retention-days: 14 }
+        with: { path: build/ipa/Reelend.ipa, archive: false, retention-days: 14 }
