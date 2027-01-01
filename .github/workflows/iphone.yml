@@ -37,11 +37,17 @@ jobs:
           xcrun simctl bootstatus "$id" -b
           xcrun simctl install "$id" build/dd/Build/Products/Debug-iphonesimulator/Reelend.app
           xcrun simctl launch "$id" com.willksoft.reelend
-          sleep 25
-          xcrun simctl io "$id" screenshot captura.png
+          # Una pantalla lisa pesa muy poco: la página aún no cargó. Se espera hasta dos minutos y, si sigue así, se falla.
+          for i in $(seq 12); do
+            sleep 10
+            xcrun simctl io "$id" screenshot captura.png
+            [ "$(stat -f%z captura.png)" -gt 200000 ] && { echo "Cargó a los $((i * 10)) s"; sleep 5; xcrun simctl io "$id" screenshot captura.png; exit 0; }
+          done
+          xcrun simctl spawn "$id" log show --last 3m --style compact --predicate 'process == "Reelend" AND messageType >= 16' | tail -40
+          echo "::error::La app abrió, pero la página no cargó"; exit 1
 
       - uses: actions/upload-artifact@v7
-        if: ${{ !inputs.testflight }}
+        if: ${{ !cancelled() && !inputs.testflight }}
         with: { path: captura.png, archive: false, retention-days: 14 }
 
       - name: Firmar y enviar a TestFlight
