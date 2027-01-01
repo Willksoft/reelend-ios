@@ -45,6 +45,7 @@ final class PanelViewController: UIViewController {
             source: "Object.defineProperty(navigator, 'standalone', { get: () => true });",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(self, name: "vibrar")
+        config.userContentController.addScriptMessageHandler(PuenteBinance(self), contentWorld: .page, name: "binance")
         web = WKWebView(frame: view.bounds, configuration: config)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.isOpaque = false
