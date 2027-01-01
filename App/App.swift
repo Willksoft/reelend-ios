@@ -84,7 +84,7 @@ final class PanelViewController: UIViewController {
     private func cargar() {
         aviso.isHidden = true
         web.isHidden = false
-        web.load(URLRequest(url: web.url ?? inicio))
+        web.load(URLRequest(url: web.url ?? inicio, cachePolicy: .reloadIgnoringLocalCacheData))
     }
 
     private func fallo(_ error: Error) {
